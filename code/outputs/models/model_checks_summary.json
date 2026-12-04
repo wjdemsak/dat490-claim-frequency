@@ -1,0 +1,75 @@
+{
+  "density_area_joint": {
+    "terms": [
+      "log_Density",
+      "Area[A]",
+      "Area[B]",
+      "Area[D]",
+      "Area[E]",
+      "Area[F]"
+    ],
+    "quasi_wald_chi2": 153.46500284330082,
+    "df": 6,
+    "p": 1.4313479174540401e-30
+  },
+  "area_density_ranges": {
+    "A": {
+      "min": 1,
+      "max": 50
+    },
+    "B": {
+      "min": 50,
+      "max": 100
+    },
+    "C": {
+      "min": 100,
+      "max": 500
+    },
+    "D": {
+      "min": 500,
+      "max": 1993
+    },
+    "E": {
+      "min": 2001,
+      "max": 9850
+    },
+    "F": {
+      "min": 10008,
+      "max": 27000
+    }
+  },
+  "spearman_area_logdensity": 0.9762180618544061,
+  "dispersion": {
+    "pearson_dispersion": 1.7501020205145161,
+    "reported": 1.750102020514604,
+    "share_top100": 0.24386221714503778,
+    "share_top1000": 0.49641590289785487,
+    "share_exposure_le_0.05": 0.2809140668871848,
+    "records_exposure_le_0.05": 39361,
+    "dispersion_without_exposure_le_0.05": 1.357006704077967,
+    "dispersion_without_top100": 1.3235624234303713
+  },
+  "fs3_one_at_a_time": {
+    "car_only": {
+      "car_share_10pp": 1.006764484209712
+    },
+    "income_only": {
+      "income_k_eur": 1.0048896502882347
+    }
+  },
+  "fs3_loo_range": {
+    "car_share_10pp": [
+      0.8565353409677497,
+      1.1920813345381622
+    ],
+    "income_k_eur": [
+      1.0240594843815163,
+      1.148888130567427
+    ]
+  },
+  "region_measures_corr": {
+    "pearson": -0.8559606647742088,
+    "spearman": -0.3203508450558771,
+    "distinct_income_values": 13
+  }
+}

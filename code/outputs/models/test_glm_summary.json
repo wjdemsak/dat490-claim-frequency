@@ -1,0 +1,22 @@
+{
+  "test_records": 135844,
+  "test_claims": 5337,
+  "test_policy_years": 71784.22668388352,
+  "test_rate_100py": 7.4347809352360485,
+  "regions_outside_10pct": {
+    "FS1": 10,
+    "FS2": 10,
+    "FS3": 11
+  },
+  "regions_ci_excludes_1": {
+    "FS1": 5,
+    "FS2": 1,
+    "FS3": 5
+  },
+  "mean_abs_dev": {
+    "FS1": 0.11737836947687114,
+    "FS2": 0.0997200311281818,
+    "FS3": 0.11656576158214928
+  },
+  "note": "GLM test scores from the Nov 1 progress report"
+}

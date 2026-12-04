@@ -1,0 +1,995 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage[final]{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{needspace}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf}
+\captionsetup[table]{position=top,skip=4pt}
+\usepackage{microtype}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt plus 1pt minus 1pt}
+\setlength{\emergencystretch}{2em}
+\frenchspacing
+\raggedbottom
+\clubpenalty=10000
+\widowpenalty=10000
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.8}
+\setcounter{totalnumber}{4}
+
+\title{\textbf{Automobile Insurance Claim Frequency:}\\[2pt]
+\textbf{Risk Characteristics, Predictive Models, and Regional Variation}}
+\author{Sang Hoon Byeon and Sang In Byeon\\[2pt]
+\small DAT 490 Capstone, Arizona State University}
+\date{Final report, December 5, 2026}
+
+\begin{document}
+\maketitle
+
+\renewcommand{\abstractname}{Abstract / Executive Summary}
+\begin{abstract}
+\noindent The price of insurance policies depends upon expected loss, which reflects both claim frequency and claim
+severity. We investigate how driver and vehicle attributes are associated with claim frequency. Furthermore,
+we investigate whether tree-based machine learning models can predict claim frequency more accurately than the
+Poisson GLM used in the industry. Lastly, we consider how claim frequency and model accuracy vary according to
+region. We use 677,991 motor third party liability insurance policies in France (freMTPL2freq). Regional
+car-commuting shares and household incomes for 2012 have also been included. Data was split into training and
+test sets so that records with identical risk profiles remain within the same set. A Poisson GLM, random
+forest model and Poisson gradient boosting model were all fit to data with different predictors: no region,
+region indicators, or commuting shares/household income instead of region indicators. Model settings were
+determined using five-fold grouped cross-validation, with models evaluated on 135,844 test records. The
+gradient boosting model with region indicators reduced test Poisson deviance by 6.93\% compared to a constant
+claim rate, compared to reductions of up to 6.58\% for the random forest and 4.79\% for the GLM. In all 2,000
+grouped bootstrap resamples, gradient boosting outperformed the other two models. Model choice had a larger
+effect on results than regional information. While the total claims in testing were well predicted with less
+than 1\% error in all models, when region was omitted from the model, four or five of the 22 regions had
+observed-to-predicted ratios whose 95\% intervals excluded 1. With boosting, claims for the safest policies
+were over-predicted while claims for the riskiest policies were under-predicted. BonusMalus was the most
+predictive variable, with driver age being second. However, many of the raw associations with driver age
+overlap with BonusMalus. Commuting shares and household income did not clearly improve predictive performance compared with region indicators.
+Oversampling using SMOTENC did not improve a secondary classification model for claims. Overall, gradient
+boosting performed best. It thus provides useful guidance to improve GLMs. However, care should be taken to
+evaluate models in bands of risk and by region. All findings are correlational, and cannot be assumed to be
+causal.
+\end{abstract}
+
+\clearpage
+\section{Introduction and Background}
+
+\Needspace{10\baselineskip}
+\subsection{Introduction}
+
+Insurance allows risks to be shared between many customers. In car insurance, premium rates are set based on
+expected costs of claims using historical data. As such, the claim history of different types of policies is a
+key element in setting premiums~\cite{henckaerts}. Expected costs can generally be divided into claim
+frequency (number of claims per year of coverage) and claim severity (cost per claim). In this project, we are
+focusing on claim frequency. If we were to model claim/no-claim as binary, we would lose information about the
+number of claims for policies with multiple claims. In addition, claim severity requires a different model and
+data source. Therefore, it makes sense to begin by modeling claim frequency.
+
+Claim frequency is commonly modeled using a Poisson generalized linear model (GLM)~\cite{nelder}. Tree-based
+models, including random forests~\cite{breiman} and gradient boosting~\cite{friedman}, allow for non-linear
+relationships and interactions to be captured without prior specification. These have been compared to GLMs
+using insurance data in several studies~\cite{henckaerts,holvoet,noll}. It is still unclear which performs
+best. Boosting often outperforms GLMs, but random forests do not always outperform well-specified GLMs. The
+performance depends on data, data cleaning and the evaluation metric~\cite{henckaerts,alomair,wm}.
+
+We use the public dataset freMTPL2freq which contains 677,991 policy records from a single private insurer in
+the French motor third party liability market~\cite{cas}. The dataset has been used in previous research to
+compare GLMs and tree-based, boosting and neural net models~\cite{noll}, and to examine
+calibration~\cite{denuit}. This means we can compare our findings to previous work on this dataset. We include
+two new regional variables from official sources: the proportion of employed residents who travel to work by
+car, truck or van (INSEE) and net disposable household income per inhabitant (Eurostat)~\cite{insee,eurostat}.
+
+This project investigates the following questions. (1) Which driver and vehicle characteristics are associated
+with claim frequency, once exposure and other characteristics have been accounted for? (2) How do the claim
+frequency predictions from a Poisson GLM, random forests and Poisson gradient boosting models compare? (3) How
+do observed claim frequency and model calibration differ between regions? Can regional income and commuting be
+used to understand and predict claim frequency? The second part of (3) was decided upon during planning of the
+methodology (see Section~\ref{sec:plan}). Information from relevant literature is given in Sections~1.2--1.5.
+Data and methodology are described in Section~\ref{sec:methods}. Results of exploratory analysis and modeling
+are presented in Section~\ref{sec:results}. Discussion follows in Section~\ref{sec:discussion} and conclusions
+in Section~\ref{sec:conclusions}.
+
+\Needspace{10\baselineskip}
+\subsection{Claim counts, exposure and the Poisson model}
+
+Generalized linear models (GLMs) allow the mean of an exponential family response variable (such as counts) to
+be related to a linear predictor~\cite{nelder}. In insurance, GLMs are an extension of previous methods for
+rating. It can be seen that minimum bias methods used in insurance since the 1960s correspond to certain
+GLMs~\cite{mildenhall}. Let $N_i$ be the number of claims for policy $i$, and $e_i>0$ the exposure time, in
+years. The Poisson model is:
+\begin{equation}
+N_i \mid x_i,e_i \sim \operatorname{Poisson}(e_i\lambda_i), \qquad \log(\lambda_i) = \beta_0 + x_i^{\mathsf T}\beta.
+\label{eq:poisson}
+\end{equation}
+
+$\lambda_i$ is the expected number of claims per policy year. As the log of the mean can be written as
+$\log(e_i\lambda_i)=\log(e_i)+\beta_0+x_i^{\mathsf{T}}\beta$, $\log(e_i)$ acts as a fixed offset term with
+coefficient 1. Policies with a full year's exposure can be expected to have double the claims of an otherwise
+identical policy with half a year's exposure. Alternatively, the rate $N_i/e_i$ per year can be modeled using
+a Poisson loss, with weights $e_i$. This is how our tree models are fitted~\cite{sklearnpois}. However,
+exposure should not simply be included as an ordinary predictor in place of the offset or weights, as this no
+longer imposes the same proportional relationship between expected claims and exposure.
+
+Using a fixed offset assumes that expected claims are proportional to exposure. Using telematics data, Boucher
+et al.~\cite{boucher} found that beyond a certain point, expected claims did not increase proportionally to
+the distance driven. Although exposure in our data is measured in terms of time, a similar issue may occur. We
+look into this in calibration results. For descriptive purposes, the rate of claims for a group is given by
+$\sum_i N_i/\sum_i e_i$. However, if we take a mean of $N_i/e_i$ without weighting, policies with a short
+exposure (1 month) are given the same weight as policies with a full year of exposure. If a policy with 1
+month of exposure had 1 claim, its annual rate would be 12 times as high as that of a policy with 1 claim over
+a full year.
+
+\Needspace{10\baselineskip}
+\subsection{Evidence on risk characteristics}
+
+freMTPL2freq contains 677,991 policy records. The records were collected mainly over one-year observation
+periods, though many cover only part of a year. The data contain the number of claims, exposure, driver age,
+vehicle age, power, brand, fuel, bonus-malus, region, population density in the driver's city, and area coding
+(A to F) where A indicates rural areas and F urban centers~\cite{cas}. Different summaries have been reported
+for different versions of the data and different cleaning options. W\"uthrich and Merz~\cite{wm} report that
+claims for policy IDs up to 24,500 do not have corresponding records in the severity dataset. They treat
+policies with more than 5 claims as possible errors, cap exposure at 1 year and report 7.35 claims per 100
+policy years. Using a different version of the data, Denuit et al.~\cite{denuit} fitted an intercept-only
+model to their training sample and obtained a rate of approximately 10.1 claims per 100 policy years.
+Differences in versions, cleaning and sampling of the data likely lead to differences in summaries. Therefore,
+it is important to state the options taken when analyzing the data.
+
+Bonus-malus reflects previous claims. Values less than 100 indicate a bonus, and values greater than 100
+indicate a malus~\cite{cas}. Bonus-malus is therefore a strong covariate, but it can change in response to
+claims. As no dates are provided, it is impossible to know if the bonus-malus value was determined before or
+during the period of observation. In the Belgian data, bonus-malus and age were the strongest predictors in
+the frequency models based on decision trees~\cite{henckaerts}. In the GLM and generalized additive model,
+risk decreased with age and plateaued around age 35. Similar trends were seen for age and bonus-malus in both
+Belgian and French data~\cite{holvoet}. Interactions in the data not captured in a standard GLM have been
+found using decision trees and neural networks for freMTPL2freq~\cite{noll}. More detailed data can also
+improve frequency prediction. Meng et al.~\cite{meng} improved frequency prediction by including driving
+scores from telematics. However, such data are not included in this dataset. All of these are associations.
+Associations can vary depending on whether they are crude or adjusted. For example, a group of vehicles with a
+high claim rate could include more young or urban drivers.
+
+\Needspace{10\baselineskip}
+\subsection{Statistical versus machine learning models}
+
+The accuracy measure can differ. In~\cite{alomair}, different count models (Poisson, negative binomial,
+zero-inflated and hurdle models) were compared with machine learning models on 2,812 policies, with accuracy
+measured using mean absolute error (MAE). A lower MAE is obtained by predicting values close to the median.
+For a Poisson distribution with a low intensity, the median is 0, meaning that predicting 0 claims performs
+better under MAE than predicting the true mean. If the true mean is 0.07, then predicting 0 gives an expected
+MAE of 0.070, whereas predicting 0.07 gives an expected MAE of approximately 0.131. Poisson deviance is
+commonly used as the accuracy measure for frequency models~\cite{henckaerts,sklearnpois}. Even with a high
+proportion of zero claims, a zero-inflated model may not be necessary. As the Poisson intensity is low, there
+will naturally be many zero claims.
+
+Random forest models average together many randomized trees~\cite{breiman}. Gradient boosting iteratively adds
+trees to improve prediction~\cite{friedman}. Both of these methods have been adapted for insurance models
+using Poisson deviance and exposure~\cite{henckaerts}. In that study, gradient boosting gave the lowest
+out-of-sample deviance, followed by GLM and generalized additive models. Random forest models performed worse
+than the GLM. Their GLM was a binned version of a smooth model, so the choice of benchmark model can be
+important. If the effect of age is non-linear, but only a linear effect of age is included in the GLM, then
+the GLM would be at a disadvantage. In~\cite{holvoet}, GLMs, gradient boosting and neural networks were
+compared on 4 different portfolios, including the French portfolio. The neural network, built on a boosting
+baseline, gave the lowest deviances for frequency. However, with few variables in the models, similar
+performances were obtained. In~\cite{schelldorfer}, a GLM and a neural network were combined.
+
+A low deviance does not necessarily mean that the total claims are correctly estimated. In~\cite{denuit}, it
+was shown that machine learning models optimized with deviance may give incorrect estimates of total claims.
+To overcome this, autocalibration can be applied. This takes the predictions from a model and adjusts them
+within groups of similar predicted risk. For freMTPL2freq, their gradient boosting model under-predicted the
+total claims, whereas their neural network over-predicted. In GLMs, coefficients represent adjusted
+associations. Permutation variable importance shows how much the model depends on a variable, but does not
+represent causality.
+
+\Needspace{10\baselineskip}
+\subsection{Geographic variation}
+
+Geographical factors are commonly included in insurance models. Using claims data from Germany, Fahrmeir et
+al.~\cite{fahrmeir} used geo-additive models. Henckaerts et al.~\cite{henckaerts} used the postcode
+information and found the highest predicted frequency in Brussels. Using Canadian census data, Blier-Wong et
+al.~\cite{blier} created geographical embeddings to help price territories without local historical loss data.
+In freMTPL2freq, we have coarsely defined geographical variables: the region (defined as one of 22 regions in
+France before 2016), population density within the city the driver resides in, and area type (based on
+density)~\cite{cas}. In a tutorial GLM, adding area type to the model did not add much information once
+density was included~\cite{tutorial}. In later versions of the package, two regions were merged. W\"uthrich
+and Merz note that this was an error~\cite{wm}. Even if we have an overall accurate model, claim frequency in
+certain regions may be under- or over-predicted. Differences in predictions across regions may be due to
+differences in driver/vehicle types within regions, rather than the region itself.
+
+\Needspace{10\baselineskip}
+\subsection{Project plan and research questions}
+\label{sec:plan}
+
+Based on the literature, we set the following requirements for a fair comparison on freMTPL2freq. The
+data must be clearly documented and cleaned, exposure must be handled consistently across models, and
+records with identical risk profiles must be kept in the same set. Data pre-processing and tuning must be
+done within the training set, and Poisson deviance must be used as the primary metric. Calibration should
+also be assessed by risk band and region~\cite{wm,henckaerts,denuit,tutorial}. For this project, the
+analysis adhered to these requirements. One dataset and one train/test split were used, and exploratory
+analysis was restricted to the training data. A Poisson GLM with flexible age variables was fit to
+provide an interpretable baseline. Comparison was then made to both a random forest and a Poisson
+gradient boosting model fit to the exposure-weighted yearly frequency. Hyperparameters were chosen using
+grouped cross-validation. The original plan was to evaluate the models only once on the test policies
+(see Section~2.4 for the earlier GLM and benchmark evaluation). The hypotheses for the project are as
+follows.
+
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item[H1.] Claim frequency is associated with driver age (non-linear relationship) and BonusMalus. Higher
+BonusMalus values correspond to higher expected claim frequency.
+\item[H2.] Poisson gradient boosting performs better (lower test deviance) than the GLM. As previously
+shown in the literature, the random forest does not consistently perform better than the GLM, so no
+directional hypothesis was made for the random forest.
+\item[H3.] Claim frequencies vary between regions. Even with well-calibrated models overall, claim
+frequency in particular regions may be over- or underpredicted.
+\end{itemize}
+
+The final hypothesis was further developed during method design. As region information can indicate
+differences between regions without explaining the cause, additional information regarding each region
+was included. The percentage of employed residents commuting by car, truck or van in 2012 and the
+household income per inhabitant in each region were added. Each model was run using three different
+inputs relating to region (no region variable, region labels, and the two measurements instead of region
+labels). This means that we can see if including two measures of region can capture the differences in
+claim frequency that region labels indicate. No directional hypothesis was made for this extension. The
+project timeline followed the given milestones, with a literature review in September, exploratory
+analysis on the 5th of October, methodology on the 16th of October, and results in November. Following
+feedback on the high proportion of policies with no claims, a further claim classifier was added using
+SMOTENC oversampling (Section~\ref{sec:smote-method}).
+
+
+\Needspace{16\baselineskip}
+\section{Methods}
+\label{sec:methods}
+
+\Needspace{10\baselineskip}
+\subsection{Data sources and preparation}
+
+The freMTPL2freq dataset exported from CASdatasets contains 677,991 rows with 12 variables
+(Table~\ref{tab:vars}). ClaimNb is the number of claims during the coverage period. The GLM uses log exposure as an offset, and the tree models use Exposure as a weight. The policy ID was used only to link records. No missing data, duplicate rows,
+duplicate policy IDs, or invalid claim counts or exposures were found in the data. However, some values
+are unusual. 1,224 rows have an exposure greater than 1 year, 114,792 rows have an exposure less than 1
+month, 97 rows have a vehicle age greater than 50, 6 rows have more than 5 claims, and 3 rows have a
+driver age of 100. It is possible that these are genuine values, so all rows were included in the main
+analysis. Sensitivity analyses were conducted for the most questionable groups. No values were imputed
+or capped. Since it is unclear exactly what version of the package the data were exported from, this
+file can be identified by the SHA-256 hash, which can be found in \texttt{eda/metadata.json} in the code
+files.
+
+\begin{table}[H]
+\centering\small
+\caption{Variables of freMTPL2freq used in this project.}
+\label{tab:vars}
+\begin{tabularx}{\linewidth}{l l X}
+\toprule
+Variable & Role & Description \\
+\midrule
+ClaimNb & Outcome & Number of claims during the coverage period \\
+Exposure & Exposure & Length of coverage in years (offset in the GLM, weight in the tree models) \\
+DrivAge & Driver & Driver age in years (18 to 100) \\
+BonusMalus & Driver & Bonus-malus level (50 to 230 in our data; 50 is the lowest, above 100 is a malus) \\
+VehAge, VehPower & Vehicle & Vehicle age in years and an ordered power class (4 to 15) \\
+VehBrand, VehGas & Vehicle & Anonymized brand code (11 levels) and fuel (diesel or regular) \\
+Density & Geography & Inhabitants per km$^2$ of the driver's city \\
+Area & Geography & Density class from A (rural) to F (urban center) \\
+Region & Geography & One of 22 pre-2016 French regions \\
+IDpol & Identifier & Policy ID, not used as a predictor \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The proportion of employed residents who commuted to work by car, truck or van in 2012 and the net
+disposable household income per inhabitant in 2012 were taken from INSEE and Eurostat, respectively
+(Table~\ref{tab:sources}). These were merged on region name and code for the historical regions (22
+regions in total). All 22 regions were matched. This means that the merge retained all policies, claims
+and exposure years. However, as these are average measures for the region, all policies in the same
+region will have the same value for these variables. These variables do not represent individuals. The historical region boundaries from france-geojson~\cite{geojson} were used only for maps.
+
+\begin{table}[H]
+\centering\small
+\caption{Data sources (INSEE and Eurostat files downloaded from the official sites on November 1, 2026; boundary file
+accessed on October 5, 2026).}
+\label{tab:sources}
+\begin{tabularx}{\linewidth}{l X}
+\toprule
+Source & Information added \\
+\midrule
+freMTPL2freq (CASdatasets)~\cite{cas} & 677,991 policy records: claim count, exposure and nine risk characteristics. \\
+INSEE NAV2A, 2012~\cite{insee} & Share of employed residents who commute by car, truck or van (41.3\% in
+  \^Ile-de-France to 81.9\% in Poitou-Charentes). \\
+Eurostat nama\_10r\_2hhinc, 2012~\cite{eurostat} & Net disposable household income per inhabitant
+  (EUR 16,200 in Nord-Pas-de-Calais to EUR 22,600 in \^Ile-de-France). \\
+france-geojson~\cite{geojson} & Boundaries of the historical regions, used only for maps. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Train/test split.} Since policies may be renewed within a year, multiple observations for the
+same policy may be present. Therefore, a naive train/test split could mean that parts of the same policy
+are present in both the train and test data~\cite{wm,tutorial}. As in the tutorial~\cite{tutorial},
+groups of observations with identical values for all 9 risk characteristics were created. This created
+528,745 risk profiles. These were split using GroupShuffleSplit in scikit-learn~\cite{gss} with a seed
+of 490. 20\% of risk profiles were in the test set. This resulted in 542,147 observations in the
+training data and 135,844 in the test data. No risk profile appeared in both sets. Note that risk
+profiles do not necessarily represent confirmed customers. Different people may have the same risk
+profiles. Additionally, the risk profile of a single person may vary. Neither the response nor exposure
+affected grouping. The same train/test split was used for exploration and in all models.
+
+\Needspace{10\baselineskip}
+\subsection{Exploratory analysis and visualization}
+
+Only the training data were explored. During exploratory analysis, no summaries or plots were made of the test data. Claim frequency
+was calculated for groups of each characteristic as total claims divided by total exposure (in claims
+per 100 policy-years). Exposures were included alongside claim frequencies to avoid overinterpretation
+of frequencies in small groups. Driver age, BonusMalus, vehicle age, density and coverage duration were
+manually binned to give rounded values. We plotted histograms of numerical variables, Spearman
+correlations between variables, density within each area category, joint claim frequency for driver age
+and vehicle power (with cells below 500 policy-years masked), and maps of regional claim frequency and
+exposure share using historical region boundaries~\cite{geojson}. To test sensitivity to data
+processing, the pooled claim frequency was recalculated separately after capping exposure at 1 year,
+removing observations with more than 5 claims, removing observations with vehicle age above 50, and
+removing policy IDs less than or equal to 24,500. The resulting claim frequencies are descriptive and
+unadjusted.
+
+\Needspace{10\baselineskip}
+\subsection{Statistical and machine learning models}
+
+\textbf{Poisson GLM.} The generalized linear model takes the form in Equation~(\ref{eq:poisson}).
+\begin{equation}
+\log(e_i\lambda_i) = \log e_i + \beta_0 + f_D(\text{DrivAge}_i) + f_V(\text{VehAge}_i) + x_i^{\mathsf T}\beta.
+\label{eq:methods-age}
+\end{equation}
+In Equation~(\ref{eq:methods-age}), cubic B-splines (SplineTransformer in scikit-learn) were used with
+knots at quantiles. Outside of the observed data range, linear extrapolation was used. This provides
+flexible fitting for age variables. The vector $x_i$ includes log(BonusMalus), log(density), and
+indicator variables for vehicle power, brand, fuel type, area, and (depending on the feature set)
+region. The number of knots in the driver age variable (3, 5 or 7, giving 1, 3 or 5 internal knots,
+respectively) was tuned. In the vehicle age variable, 3 knots (1 internal knot) were used. Knot
+positions were learned within each training fold. In the Commuting + income feature set, the two
+regional variables enter linearly, with car commuting measured per 10 percentage points and income per
+EUR 1,000. Maximum likelihood fitting was performed. For cross-validation, test predictions and
+sensitivity refits, an unpenalized Poisson regression was fit in scikit-learn (statsmodels ran out of
+memory during cross-validation). For the final full fit (to get rate ratios),
+statsmodels~\cite{statsmodels} was used. As the variance was higher than expected under a Poisson
+distribution, the 95\% confidence intervals for the rate ratios were adjusted for Pearson dispersion.
+For the two regional variables, intervals were clustered by region and calculated using a t distribution
+with 21 degrees of freedom.
+
+\textbf{Random forest.} A random forest~\cite{breiman,rf} was used to predict the annual rate $N_i/e_i$.
+Weighting by exposure and using a Poisson criterion meant that the rate in each leaf is simply total
+claims divided by total exposure in that leaf. 100 trees were used. Each tree was fit on bootstrapped
+data. Half of the predictors were randomly sampled at each split. Categorical variables were one-hot
+encoded. The depth and minimum leaf size of the trees were tuned to avoid unstable predictions from
+small leaves.
+
+\textbf{Poisson gradient boosting.} Histogram gradient boosting~\cite{friedman,hgb} was used. The target
+and weights were as in the random forest. A Poisson loss function with a log link was used to ensure
+positive predictions. Categorical variables were handled automatically. Hyperparameters were tuned
+(learning rate, number of leaves, minimum leaf size, number of iterations). Early stopping was disabled
+to allow all validation to be done using our grouped folds. In both tree models, vehicle power was
+treated as a numerical variable, rather than categorical as in the GLM. To avoid infinite deviances in
+cases where a claim occurred but a rate of 0 was predicted, a lower bound of $10^{-6}$ was applied to
+the predicted rates when scoring.
+
+\textbf{Feature sets.} All models were fit with 3 feature sets. These were No Region (the eight
+non-regional features, including density and area), Region (including region labels) and Commuting +
+income (including the 2 regional variables instead of region labels). If the regional variables perform
+as well as region labels, they can capture regional differences. All analysis was done in Python. We
+used scikit-learn~\cite{sklearn} and statsmodels~\cite{statsmodels}.
+
+\Needspace{10\baselineskip}
+\subsection{Model selection and test-set protocol}
+
+Within the training data, 5 folds were created. Each risk profile was contained in just one fold. The
+same folds were used for all models. In each training fold, all preprocessing (knots in splines and
+encoding) was fit. For each model and feature set, the setting with the lowest pooled out-of-fold
+deviance (from a grid search) was selected. In the case of tree models, if an edge value was chosen in
+the first round of grid search, a second round was performed to extend the grid (see
+Section~\ref{sec:selection}). Once model settings were selected, they were fixed. The model was refit on
+all training records and evaluated on the test data. However, in the case of the GLM and the
+constant-rate benchmark, both had already been scored on the test data on November 1 as part of progress
+work. The GLM was not modified after this, and exactly the same results were obtained in the final
+evaluation. Only in the final evaluation were the tree models and classifier scored on the test data.
+
+\Needspace{10\baselineskip}
+\subsection{Evaluation}
+
+The main metric used is the exposure-weighted mean Poisson deviance for the annual rate~\cite{mpd}.
+\begin{equation}
+D = \frac{1}{\sum_i e_i}\sum_i e_i \cdot 2\left[y_i\log\frac{y_i}{\hat\mu_i} - (y_i-\hat\mu_i)\right].
+\label{eq:methods-deviance}
+\end{equation}
+In Equation~(\ref{eq:methods-deviance}), $y_i = N_i/e_i$, $\hat{\mu}_i$ is the predicted annual rate,
+and $y\log(y/\hat{\mu})=0$ if $y=0$. The lower the value, the better. We report this as a percentage
+improvement over a benchmark model predicting the overall training frequency for all policies. To
+determine whether differences between models were clear, 2,000 resamples (grouped bootstrap) of the
+105,749 risk profiles in the test data were taken. For each model, the deviance was calculated from the
+saved test predictions (without refitting). If the 95\% percentile interval for the difference does not
+contain 0, the difference is considered clear.
+
+Calibration was assessed by comparing observed to predicted claims using the ratio O/P. If this value is
+greater than 1, the model is underpredicting. Calibration was assessed overall, in deciles of predicted
+risk, and by region. 95\% Poisson confidence intervals were used. Each decile contained equal total
+exposure. Decile cut points were fixed based on out-of-fold predictions from each model on the training
+data. If a region had a confidence interval which did not include 1, it was considered to be clearly
+miscalibrated. Rate ratios in the GLM and adjusted curves for a reference policy are given. Permutation
+importance from validation was used to determine the importance of each risk characteristic. The
+increase in validation deviance for a model when a single characteristic is permuted (once per fold) was
+calculated. For correlated pairs, both variables were permuted together, as permuting only one variable
+in a pair of correlated variables will create unrealistic records~\cite{strobl}. To answer the question
+of age and BonusMalus, the GLM was refit without BonusMalus. Drivers were compared at the median
+BonusMalus level for each age, and an interaction term was tested (quasi-likelihood test for driver-age
+spline terms multiplied by log(BonusMalus/50)). In terms of the regional variables, the Commuting +
+income GLM was refit, excluding one region at a time. Out-of-fold predictions were also used to assess
+calibration by coverage duration and BonusMalus band.
+
+\Needspace{10\baselineskip}
+\subsection{Sensitivity analyses and supplementary classifier}
+\label{sec:smote-method}
+
+The Region models with fixed model settings were refit on modified training data and evaluated on the
+original (unmodified) test data. Separate refits excluded policies with more than 5 claims, policies
+with IDs less than or equal to 24,500~\cite{wm}, or policies with implausible ages (vehicle age greater
+than 50 or driver age of 100, an exploratory analysis). Another refit excluded BonusMalus as a predictor
+because its timing is uncertain. These checks test model robustness. The excluded records may still be
+valid.
+
+As 96.3\% of training records had no claims, a random forest classifier to predict whether policies had
+any claims ($N_i>0$) was compared with and without SMOTENC~\cite{chawla,imblearn}. SMOTENC is a version
+of SMOTE for mixed numerical/categorical data, creating synthetic claim records similar to real claim
+records. The predictors were 9 characteristics and exposure. Exposure is a valid predictor as policies
+with longer coverage have more opportunity to have a claim. Numerical variables (with log density) were
+standardized within each fitting fold. SMOTENC was only applied to the fitting portion of each training
+fold, so validation and test data still had their original distribution. The ratio of claim to no-claim
+records in the oversampled data was chosen (either 0.10 or 0.25) to maximize out-of-fold average
+precision. The decision threshold was chosen to maximize out-of-fold F1. The number of neighbors in
+SMOTENC (5) and the random forest model settings (100 trees, depth 12, minimum leaf 100) were fixed, so
+tuning was more limited than originally planned. Probabilities were recalibrated using isotonic
+regression fitted on unresampled out-of-fold predictions. Synthetic records were checked to ensure they
+had valid categories and values. This classifier predicts whether any claim occurs, and so is reported
+separately. The original data were used in the frequency models.
+
+\Needspace{16\baselineskip}
+\section{Results}
+\label{sec:results}
+
+\Needspace{10\baselineskip}
+\subsection{Exploratory data analysis}
+
+\textbf{Claims and exposure.} The training data has 21,107 claims over 286,699 policy-years, which equals a frequency of 7.36 claims per 100 policy-years. The majority of policies had no claims (96.3\%). Only 0.2\% of policies had two or more claims. Exposure varied widely, ranging from one day to just over two years (mean 0.53, median 0.49 years) (Figure~\ref{fig:eda-target}). The large number of zero claims and unequal coverage times support using a count model that accounts for exposure. Policies lasting a month or less have 16.2 claims per 100 policy-years, compared to 6.4 claims per 100 policy-years for policies lasting six to twelve months. The unweighted average individual annual rate is 11.82 claims per 100 policy-years, which is much higher than the overall rate of 7.36. Therefore, it is appropriate to weight by exposure. Short durations are discussed further in the calibration results.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\linewidth]{figures/01_target_exposure.png}
+\caption{Training claim counts (logarithmic count axis) and coverage durations.}
+\label{fig:eda-target}
+\end{figure}
+
+\textbf{Driver age and BonusMalus.} Crude frequency falls steeply after the youngest ages, from 16.2 claims per 100 policy-years in the 18-24 age group to 7.0 in the 35-44 age group. There is a slight increase in the 45--54 age group (7.6) before decreasing again to 5.8 in the 65-74 age group (Figure~\ref{fig:eda-driver}). This pattern is clearly nonlinear. The frequency increases with BonusMalus, from 5.1 at the minimum value of 50 to 34.3 for values above 100. However, values above 100 account for only 1.0\% of exposure. The two characteristics are strongly related (Spearman correlation coefficient $-0.57$). Young drivers have had less time to earn a low BonusMalus, so part of the age pattern may reflect past claims.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\linewidth]{figures/04_driver_rates.png}
+\caption{Crude training frequency by driver age and BonusMalus band, with the exposure behind each rate. Dashed lines:
+overall training frequency.}
+\label{fig:eda-driver}
+\end{figure}
+
+\textbf{Vehicle and geographic characteristics.} Vehicles aged 5 to 9 years have 8.0 claims per 100 policy-years, compared to 4.9 for vehicles aged 20 to 29 years. Claim frequencies are higher for diesel vehicles (7.9) than regular-fuel vehicles (6.9). Claim frequency varies irregularly across vehicle-power classes, with low exposure in the highest classes. Higher urbanization is associated with increased claim frequencies, from 5.4 in Area A to 9.6 in Area E (9.5 in F), and from 5.7 in the lowest-density group to 9.8 above 5,000 inhabitants per km$^2$. There is overlapping information between Area and Density. Also, density is strongly right-skewed (median 392, maximum 27,000), suggesting a log transformation.
+
+
+\textbf{Regions.} The crude rates range from 5.3 in Midi-Pyr\'en\'ees to 9.3 in Rh\^one-Alpes. However, exposure varies significantly between regions (Figure~\ref{fig:eda-map}). The Centre region alone holds 28.7\% of training exposure with a relatively low crude rate of 6.29, while several regions have under 1,000 policy-years. When comparing the regions, it should be noted that the sample size differs between regions. Also, the crude regional rates do not account for differences in driver and vehicle characteristics.
+
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.84\linewidth]{figures/13_region_maps.png}
+\caption{Crude training frequency and share of training exposure for the 22 historical regions (labels: historical
+region codes; boundaries from france-geojson~\cite{geojson}).}
+\label{fig:eda-map}
+\end{figure}
+
+\textbf{Processing choices.} Every cleaning alternative in the sensitivity check changed the pooled frequency by less than 0.2\% in relative terms. Removing records with low policy IDs increased the claim frequency from 7.36 to 7.37 claims per 100 policy-years. Therefore, we kept the original values for the main analysis. The most relevant alternatives were also used in sensitivity analysis. Overall, the exploratory analysis suggested that the models should account for the large number of zero claims, unequal exposure, nonlinear age effects, and correlated predictors (age with BonusMalus, Area with Density).
+
+
+\Needspace{10\baselineskip}
+\subsection{Model selection}
+\label{sec:selection}
+
+The hyperparameters for the final models are shown in Table~\ref{tab:frozen}. In the second round of hyperparameter tuning, the smallest learning rate tested was selected for boosting. Although improved models may be possible, the last halving of the learning rate improved performance by less than one-tenth of boosting's advantage over the forest. Finally, it was found that the GLM with nine knots performs slightly better (up to 0.0017\% improvement) than the model with seven knots. However, seven knots were retained because that version had already been scored on the test data and was not changed afterward.
+
+\begin{table}[H]
+\centering\small
+\caption{Frozen specifications (``leaf'': minimum records per leaf). Final grids: GLM 3, 5 or 7 driver-age knots; forest
+depth 10, 12 or 20 and leaf 50, 100 or 500 (100 trees); boosting learning rate 0.025, 0.05 or 0.1, 15, 31 or 63 leaves,
+leaf 100 or 500, and 25 to 1,000 iterations.}
+\label{tab:frozen}
+\begin{tabular}{lll}
+\toprule
+Model & Feature set & Selected settings \\
+\midrule
+GLM & All three & cubic driver-age spline, 7 knots \\
+Random forest & All three & depth 12, leaf 100, 100 trees \\
+Gradient boosting & No Region & rate 0.025, 200 iterations, 31 leaves, leaf 500 \\
+ & Region & rate 0.025, 200 iterations, 31 leaves, leaf 100 \\
+ & Commuting + income & rate 0.025, 300 iterations, 31 leaves, leaf 500 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Needspace{10\baselineskip}
+\subsection{Predictive performance (research question 2)}
+
+Final model performance is given in Table~\ref{tab:perf}. All models perform better than the baseline. Within each set of features, boosting outperforms both the forest and GLM, as in cross-validation. The selected model, boosting with Region, reduced test deviance by 6.93\% compared to the baseline. However, using Commuting + income features for boosting led to very slightly better performance (deviance 0.449134 compared to 0.449302). This is the only deviation from the cross-validation model ordering. We retained boosting with Region because it had been selected through cross-validation before the final test evaluation. Improvements over the baseline were slightly greater than those achieved during cross-validation. However, this alone does not rule out overfitting due to hyperparameter tuning.
+
+\begin{table}[H]
+\centering\small
+\caption{Cross-validated and test deviance of the frozen models (lower is better). Reduction: relative to the constant
+rate. Observed test claims: 5,337; O/P: observed / predicted claims. Bold: the model selected by
+cross-validation.}
+\label{tab:perf}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{llccccc}
+\toprule
+Model & Feature set & CV deviance & Test deviance & Reduction & Pred.\ claims & O/P \\
+\midrule
+Constant rate & -- & 0.478450 & 0.482738 & -- & 5,285 & 1.010 \\
+\addlinespace
+GLM & No Region & 0.457421 & 0.460110 & 4.69\% & 5,295 & 1.008 \\
+ & Region & 0.457064 & 0.459620 & 4.79\% & 5,295 & 1.008 \\
+ & Commuting + income & 0.457393 & 0.460073 & 4.70\% & 5,295 & 1.008 \\
+\addlinespace
+Random forest & No Region & 0.450977 & 0.451728 & 6.42\% & 5,296 & 1.008 \\
+ & Region & 0.450198 & 0.450970 & 6.58\% & 5,292 & 1.008 \\
+ & Commuting + income & 0.450444 & 0.451270 & 6.52\% & 5,294 & 1.008 \\
+\addlinespace
+Gradient boosting & No Region & 0.449268 & 0.450353 & 6.71\% & 5,290 & 1.009 \\
+ & \textbf{Region} & \textbf{0.448733} & \textbf{0.449302} & \textbf{6.93\%} & \textbf{5,293} & \textbf{1.008} \\
+ & Commuting + income & 0.449025 & 0.449134 & 6.96\% & 5,290 & 1.009 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Grouped-bootstrap results (Table~\ref{tab:boot}; all comparisons in Appendix~\ref{app:boot}) show a clear improvement for boosting over both GLM and forest across all three sets of predictors. Adding or substituting regional information changed deviance by at most 0.0012. Despite these clear differences, the performance improvements given by boosting are relatively small. Improvements over GLM were 2.2\% of GLM test deviance, whereas improvements over forest were 0.4\% of forest test deviance. Confidence intervals have not been adjusted for multiple comparisons and do not account for model-selection or refitting uncertainty. Some comparisons in the appendix were performed after seeing the test results.
+
+\begin{table}[H]
+\centering\small
+\caption{Key differences in test deviance (negative: the first model is better), with 95\% grouped-bootstrap intervals
+and the share of resamples with a negative difference.}
+\label{tab:boot}
+\begin{tabular}{lccc}
+\toprule
+Comparison & Difference & 95\% interval & Share $<0$ \\
+\midrule
+Boosting $-$ GLM (Region) & $-0.01032$ & $-0.01341$ to $-0.00798$ & 100.0\% \\
+Boosting $-$ forest (Region) & $-0.00167$ & $-0.00254$ to $-0.00083$ & 100.0\% \\
+GLM: Region $-$ No Region & $-0.00049$ & $-0.00084$ to $-0.00012$ & 99.7\% \\
+Boosting: Region $-$ No Region & $-0.00105$ & $-0.00264$ to $+0.00005$ & 96.6\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Needspace{10\baselineskip}
+\subsection{Calibration}
+
+Across all fitted models, total test claims were predicted within 1\% of the observed total (O/P between 1.008 and 1.009). Across risk deciles (Figure~\ref{fig:deciles}), observed claims per 100 policy-years increase from 2.7 to 22.4 as the boosting model's predicted risk increases. The models appear to perform well for mid-range risks. However, boosting overpredicts the safest risk decile (O/P: 0.84; 95\% CI: 0.73--0.97) and underpredicts the riskiest risk decile (O/P: 1.10; 95\% CI: 1.05--1.16). Similarly, the forest underpredicts the highest decile, while the GLM overpredicts the lowest decile across all three feature sets. Despite good overall predictions of total claims, these differences could lead to mispricing of the safest and riskiest policies if the predictions were used for pricing. This is an example of the autocalibration issues described by Denuit et al.~\cite{denuit}.
+
+In the validation folds, all models underpredicted claims for policies with coverage of 0.05 years or less (O/P: 3.67--3.75) and overpredicted claims for policies with one year of coverage (O/P: 0.83--0.84). These results suggest that the proportional relationship between expected claims and coverage time assumed by all three models does not fully capture the observed pattern. This is consistent with the crude analysis of coverage duration above.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\linewidth]{figures/final_fig_calibration_deciles.png}
+\caption{Test calibration by predicted-risk decile for the Region models (95\% Poisson intervals).}
+\label{fig:deciles}
+\end{figure}
+
+\Needspace{10\baselineskip}
+\subsection{Risk characteristics (research question 1)}
+
+Table~\ref{tab:rr} shows the rate ratios from the main GLM (Region feature set), and Figure~\ref{fig:curves} shows the fitted curves. The expected number of claims for the reference policy (a 45-year-old driver, BonusMalus 50, a 5-year-old car with power class 6, brand B1, regular fuel, Area C, population density of 392 inhabitants/km$^2$, and region Centre) is 5.9 (5.4--6.5) per 100 policy-years.
+
+\begin{table}[H]
+\centering\small
+\caption{Selected adjusted rate ratios from the main GLM (95\% intervals scaled by the Pearson dispersion). A ratio of
+1.25 means 25\% more expected claims, other characteristics equal. Vehicle-age rows use vehicle-age bands.}
+\label{tab:rr}
+\begin{tabular}{lc}
+\toprule
+Comparison & Rate ratio (95\% CI) \\
+\midrule
+\multicolumn{2}{l}{\textit{Prior claims history}} \\
+\quad BonusMalus 60 vs 50 & 1.46 (1.44--1.48) \\
+\quad BonusMalus 100 vs 50 & 4.19 (3.96--4.44) \\
+\multicolumn{2}{l}{\textit{Driver age (same BonusMalus)}} \\
+\quad Driver age 18 vs 45 & 1.55 (1.29--1.87) \\
+\quad Driver age 25 vs 45 & 0.58 (0.54--0.63) \\
+\quad Driver age 65 vs 45 & 0.86 (0.80--0.92) \\
+\multicolumn{2}{l}{\textit{Vehicle}} \\
+\quad Vehicle age 13--15 vs 5--6 years & 0.77 (0.72--0.83) \\
+\quad Vehicle age 20--24 vs 5--6 years & 0.63 (0.52--0.76) \\
+\quad Diesel vs regular fuel & 1.17 (1.12--1.21) \\
+\quad Vehicle power 11 vs 6 & 1.27 (1.13--1.43) \\
+\quad Vehicle brand B12 vs B1 & 0.76 (0.71--0.81) \\
+\multicolumn{2}{l}{\textit{Place of residence}} \\
+\quad Density 5{,}000 vs 300 per km$^2$ (with Area) & 1.25 (1.18--1.32) \\
+\quad Region Midi-Pyr\'en\'ees vs Centre & 0.81 (0.69--0.94) \\
+\quad Region Limousin vs Centre & 1.39 (1.12--1.72) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\linewidth]{figures/fig2_adjusted_curves.png}
+\caption{Adjusted GLM curves relative to the reference value (bands: 95\% intervals). (a) Driver age with and without
+BonusMalus in the model; (b) BonusMalus; (c) vehicle age.}
+\label{fig:curves}
+\end{figure}
+
+\textbf{BonusMalus and driver age.} BonusMalus has a strong association with claim frequency. The expected claim frequency is 4.19 (3.96--4.44) times as high at BonusMalus level 100 as at 50. However, BonusMalus and age interact. A low BonusMalus is primarily associated with older ages. Only 5\% of drivers aged 18--20 have BonusMalus level 50 compared to 75\% of drivers aged 45--49. If BonusMalus is excluded from the model, an 18-year-old driver has 4.77 times (3.99--5.70) the predicted claim frequency of a 45-year-old driver, as age also captures differences in claims history. When BonusMalus is included in the model, an 18-year-old driver has only 1.55 times (1.29--1.87) the predicted claim frequency of a 45-year-old driver. For a 25-year-old driver, the claim frequency ratio compared to a 45-year-old is less than 1. However, these comparisons were made between drivers with the same BonusMalus value and include a rare group of young drivers with BonusMalus 50, so this does not mean that younger drivers are less risky. The expected claim frequency for an 18-year-old driver is still quite high compared to a 45-year-old driver (6.5 times as high) when both drivers have a BonusMalus value at the median for their age. The model fits better when an interaction term between age and BonusMalus is introduced ($p=1.7\times10^{-11}$). Therefore, there is evidence of an interaction between age and BonusMalus.
+
+
+\textbf{Other characteristics.} Diesel cars have 1.17 (1.12--1.21) times the predicted claim frequency of regular-fuel cars. Power 11 vehicles have 1.27 (1.13--1.43) times the predicted claim frequency of power 6 vehicles. Older vehicles have lower predicted claim frequencies. A density of 5,000 rather than 300 inhabitants/km$^2$ corresponds to an expected claim frequency higher by a factor of 1.25 (1.18--1.32). These comparisons hold the other included characteristics fixed.
+
+
+\textbf{Variable importance.} Figure~\ref{fig:imp} presents the feature importance for each variable using validation permutation importance. The most important variable in all cases is BonusMalus. In boosting, permuting BonusMalus increases validation deviance by 10.2\%. Driver age comes second, with a 1.3\% increase. No other individual variable increases deviance by more than 1\% in boosting. Correlations between features should be considered. As Density contains information that overlaps with Area, the latter has low importance on its own in trees. Permuting BonusMalus alone can create uncommon combinations (18-year-olds with level 50), which can overestimate its importance~\cite{strobl}. However, permuting BonusMalus along with driver age produces a smaller increase in deviance in the GLM (7.2\% instead of 8.6\%) and forest models (9.9\% instead of 10.5\%), while the increase remains similar for boosting. Feature importance indicates how much the model relies on a variable. It does not indicate whether the relationship is positive or negative, or establish why it occurs.
+
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{figures/final_fig_importance.png}
+\caption{Variable importance for the Region models, measured by validation-based permutation importance: the increase
+in validation deviance when a characteristic is shuffled (mean $\pm$ SD over five folds). The two rows below the dashed
+line shuffle correlated pairs together.}
+\label{fig:imp}
+\end{figure}
+
+\Needspace{10\baselineskip}
+\subsection{Regional variation (research question 3)}
+
+Regional differences are still evident after adjustment (Table~\ref{tab:rr}). However, the regional measures explain little of the crude variation between regions. The crude rates were not clearly associated with either the percentage commuting by car (Spearman's correlation $-0.37$,
+$p=0.09$) or regional income (Spearman's correlation $0.31$, $p=0.16$) (Figure~\ref{fig:context}). In the Commuting + income GLM, their rate ratios are not clearly different from 1 and depend on single regions (without \^Ile-de-France the commuting ratio moves to 0.86). With only 22 regional values, repeating them across hundreds of thousands of policies does not create more independent regional information.
+
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.64\linewidth]{figures/fig1_regional_context.png}
+\caption{Crude training claim rates of the 22 regions against the 2012 regional measures (marker area: exposure; dashed
+line: portfolio rate). IdF: \^Ile-de-France; PACA: Provence-Alpes-C\^ote d'Azur; Rh-Alpes: Rh\^one-Alpes; Nord-PdC:
+Nord-Pas-de-Calais; Poitou-Ch.: Poitou-Charentes; Midi-Pyr.: Midi-Pyr\'en\'ees.}
+\label{fig:context}
+\end{figure}
+
+\textbf{Regional calibration.} Without Region, every model mispredicts several regions despite an overall O/P near 1: the 95\% interval excludes 1 for four or five of the 22 regions (Table~\ref{tab:regcal}; Figure~\ref{fig:regions} for boosting). This supports our third hypothesis. With Region included, only one or two regions per model have 95\% intervals that exclude 1, roughly the number we would expect by chance. Commuting + income does the same for the tree models, which can use the 22 pairs of values as region labels, but not for the GLM. Estimates for small regions are uncertain (12 have fewer than 100 test claims), so these ratios are not rankings of regional risk.
+
+
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.66\linewidth]{figures/final_fig_regions.png}
+\caption{Test calibration by region for gradient boosting (95\% intervals for the Region model; observed test claims in
+parentheses) and test exposure per region.}
+\label{fig:regions}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{Regional test calibration. Excl.: regions (of 22) whose 95\% O/P interval excludes 1; $>$10\%: regions with O/P
+more than 10\% from 1; Dev.: mean absolute deviation of O/P from 1.}
+\label{tab:regcal}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l ccc ccc ccc}
+\toprule
+ & \multicolumn{3}{c}{No Region} & \multicolumn{3}{c}{Region} & \multicolumn{3}{c}{Commuting + income} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+Model & Excl. & $>$10\% & Dev. & Excl. & $>$10\% & Dev. & Excl. & $>$10\% & Dev. \\
+\midrule
+GLM & 5 & 10 & 11.7\% & 1 & 10 & 10.0\% & 5 & 11 & 11.7\% \\
+Random forest & 5 & 10 & 10.1\% & 2 & 9 & 9.1\% & 1 & 9 & 9.4\% \\
+Gradient boosting & 4 & 10 & 10.2\% & 1 & 9 & 9.0\% & 1 & 9 & 9.2\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Needspace{10\baselineskip}
+\subsection{Sensitivity analyses}
+
+Table~\ref{tab:sens} shows how the Region models perform with modified training data while keeping their settings fixed. Removing the four policies with more than five claims, the 7,295 policies with policy IDs at or below 24,500, or, as an exploratory check, records with implausible ages changes test deviance by at most 0.00106. The model ranking does not change. The biggest impact comes from removing BonusMalus. Boosting's improvement over the constant-rate benchmark decreases from 6.93\% to 2.25\% in test deviance and from 6.21\% to 1.95\% in cross-validated deviance. Since it is unknown whether BonusMalus was recorded before or during the coverage period, part of its predictive value may reflect claims during that period. Checking performance without BonusMalus shows how the models perform in its absence. Here, boosting provides only a small improvement over the GLM in test deviance (a difference of 0.00141 compared to 0.01032 in the main analysis). Furthermore, cross-validated deviance is slightly lower for the GLM than for the forest.
+
+
+\begin{table}[H]
+\centering\small
+\caption{Sensitivity analyses: Region models refitted on modified training data and evaluated on the unchanged test
+records. Records: training records used. $^a$Vehicle age above 50 and driver age 100 removed (exploratory).}
+\label{tab:sens}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccccc}
+\toprule
+ & & \multicolumn{2}{c}{GLM} & \multicolumn{2}{c}{Random forest} & \multicolumn{2}{c}{Gradient boosting} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Variant & Records & Deviance & O/P & Deviance & O/P & Deviance & O/P \\
+\midrule
+Main analysis & 542,147 & 0.459620 & 1.008 & 0.450970 & 1.008 & 0.449302 & 1.008 \\
+Without policies with $>5$ claims & 542,143 & 0.459683 & 1.010 & 0.451649 & 1.011 & 0.450360 & 1.009 \\
+Without IDs $\le 24{,}500$ & 534,852 & 0.459619 & 1.008 & 0.450676 & 1.008 & 0.448934 & 1.009 \\
+Without BonusMalus & 542,147 & 0.473276 & 1.009 & 0.472135 & 1.008 & 0.471867 & 1.009 \\
+Exploratory: unusual ages$^a$ & 542,058 & 0.460038 & 1.005 & 0.451046 & 1.009 & 0.449061 & 1.009 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Needspace{10\baselineskip}
+\subsection{Supplementary classification with and without SMOTENC}
+
+3.7\% of test policies have at least one claim. We used cross-validation to choose an oversampling ratio of 0.10. We did not optimize the number of neighbors in SMOTENC or the random forest settings. In this case, SMOTENC did not improve performance (Table~\ref{tab:smote}). Average precision decreased from 0.110 to 0.096 on the test data and also decreased in cross-validation. Precision and F1 scores decreased, and the predicted probabilities were too high on average (mean = 0.085). Oversampling changed the distribution of the training data but did not add new information to the predictors.
+
+
+\begin{table}[H]
+\centering\small
+\caption{Claim-occurrence classifier on the test set. AP: average precision; precision, recall and F1 at the threshold
+chosen on the training folds; Brier score after isotonic recalibration.}
+\label{tab:smote}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccccc}
+\toprule
+Classifier & AP & Threshold & Precision & Recall & F1 & Mean prob. & Brier (recal.) \\
+\midrule
+Without SMOTENC & 0.110 & 0.070 & 0.144 & 0.209 & 0.170 & 0.037 & 0.0346 \\
+SMOTENC, ratio 0.10 & 0.096 & 0.162 & 0.123 & 0.220 & 0.157 & 0.085 & 0.0348 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Needspace{16\baselineskip}
+\section{Discussion}
+\label{sec:discussion}
+
+\Needspace{10\baselineskip}
+\subsection{Summary and answers to the research questions}
+
+We compared three models for claim frequency on one French portfolio under a single design: the same cleaning, exposure
+treatment, grouped split, folds and evaluation for every model, with each model's settings fixed before it was scored on the test set (see Section 2.4 for the earlier GLM evaluation).
+
+\textbf{Research question 1: the hypothesis was supported.} BonusMalus and driver age are related to claim frequency. Age
+shows non-linearity, with much of the risk associated with younger drivers being captured by BonusMalus. Diesel, higher
+power, newer cars, and increased density also have weaker but clear relationships. The crude rates are fairly constant for
+BonusMalus levels of 60 to 90 (10.5 to 11.6 claims per 100 policy-years); however, this cannot be captured by the
+single increasing BonusMalus term in the GLM.
+
+\textbf{Research question 2: the hypothesis was supported.} Boosting produced better results than the GLM, and
+surprisingly, so did the random forest. This is consistent with patterns the GLM cannot capture: in the validation folds,
+its O/P ratio across BonusMalus bands up to 120 ranges from 0.78 to 1.36, whereas boosting's
+ranges only from 0.99 to 1.05. The GLM also does not explicitly include an interaction between
+age and BonusMalus.
+
+\textbf{Research question 3: the hypothesis was supported.} Claim frequency differs between regions. Despite the models
+having good calibration overall, several regions were predicted incorrectly without including Region. For the expanded
+question, there was no clear improvement from the 2012 regional measures compared to just using the Region variable in any
+of the models.
+
+\Needspace{10\baselineskip}
+\subsection{Link to literature and practical implications}
+
+Our results are similar to those of Noll et al.~\cite{noll}, who also found boosting to outperform a GLM with the same
+data, and Henckaerts et al.~\cite{henckaerts}, who found boosting to outperform both a random forest and a GLM with
+Belgian motor data. However, our random forest also outperformed the GLM. The improvements are not directly comparable
+across studies. GLMs are the current standard used within the industry~\cite{henckaerts}. They provide clear insight into
+what effects are influencing claim frequency. A Poisson GLM with a log link and intercept, fitted by maximum likelihood,
+will produce an exact match to the total number of claims in the training data~\cite{nelder,mccullagh,wm}. However, our
+deciles show this is not the case for any of the models within risk bands. Denuit et al.~\cite{denuit} recommend an
+additional step to rescale the predictions within each risk band (autocalibration). The deviance improvements, from
+4.69\% to 6.96\%, seem small; however, individual claims are difficult to predict. The observed claim
+frequency in the riskiest decile using boosting is 8.4 times that of the safest decile. This is important when
+pricing. Boosting can be used as a predictor and to help improve the GLM.
+
+With only 22 regions, the income and commuting averages did not clearly improve predictions compared with region labels. Finer geographic data, such as postal codes or census areas, as used by Henckaerts et al.~\cite{henckaerts} and Blier-Wong et al.~\cite{blier}, could help investigate regional differences, although they would not by themselves establish their causes.
+
+\Needspace{10\baselineskip}
+\subsection{Ethical implications}
+
+Fairness in pricing cannot be achieved purely by accurate results. The link with driver age is mainly captured by
+BonusMalus. This factor reflects both unlucky and risky driving, and young drivers have had less time to reach a low
+BonusMalus level. There is no information on sex in our dataset. The derogation allowing insurance premiums to vary based
+on sex was declared invalid by the EU Court of Justice, with effect from 21 December 2012~\cite{testachats}. Variables
+that are allowed to be used could still act as proxies for protected characteristics. Fair pricing should consider the
+risk of indirect discrimination through these variables~\cite{lindholm}. Assigning regional income and commuting averages
+to individuals would raise concerns about ecological inference. This could unfairly penalize people from poorer areas.
+The synthetic data used in SMOTENC does not represent real people. The classifier also has a high number of false
+positives, meaning it is not suitable for making decisions about individuals on its own. None of our associations are
+causal.
+
+\Needspace{10\baselineskip}
+\subsection{Challenges and limitations}
+\label{sec:challenges}
+
+The data have several limitations. We do not know which version of CASdatasets the data came from. As such, summary statistics from other versions cannot be directly compared with ours.
+The data are historical and come from only one insurer. As there are no policy dates, the models
+could not be tested on data from later years. We do not know whether BonusMalus was recorded
+before or during the observation period, which is why we also present results from models without
+it. Matching the insurance regions to INSEE commune and department codes and to Eurostat NUTS~2
+regions required us to account for differences in accents and spelling across sources.
+The regional variables were measured for only 22 regions.
+
+We also faced computational and methodological challenges. Due to memory limitations, we used scikit-learn's unpenalized Poisson regression to fit the GLMs during cross-validation. Only a small tuning grid was used for the Poisson forest due to slow computation times. The cross-validated deviance estimates may be slightly optimistic because the same folds were used to select model settings and estimate the performance of the selected models. 
+
+The claim counts showed more variation than the Poisson GLM assumed (Pearson dispersion $= 1.75$), so we widened the confidence intervals for the GLM rate ratios. Finally, we evaluated the GLM on the test set during the progress stage and did not modify it afterward. This was a departure from our plan to keep the test set locked until all models were finalized.
+
+Our GLM is simpler than the tree models. BonusMalus enters as a single log term, and the main model has no
+interaction between driver age and BonusMalus, although our test showed that this interaction improves the fit
+($p = 1.7 \times 10^{-11}$). The dataset also has few additional predictors, which limits how far a GLM can be
+extended. As shown in the calibration results, all models underpredicted claims for policies with very short
+coverage (0.05 years or less), which is not surprising given how little time these policies were observed.
+
+\Needspace{10\baselineskip}
+\subsection{Recommendations and next steps}
+
+\textbf{What we would do differently.} Before fitting any model, we would save the
+cross-validation folds and write down the hyperparameter tuning plan. We would use more
+flexible terms for BonusMalus and exposure. We would keep the test set locked until all
+models were finalized. We would fully optimize the SMOTENC hyperparameters.
+
+\textbf{Recommendations.} If these data are to be used for pricing, models should be evaluated
+within regions and risk bands as well as overall. It may be useful to use boosting models to
+see where the GLM performs poorly, such as for certain ranges of BonusMalus and the interaction
+between driver age and BonusMalus. This information may be used to improve the GLM. Results
+should be shown both with and without BonusMalus, as it is uncertain when the value was
+recorded. If an insurer or regulator is considering using a machine learning model for pricing,
+they may wish to carry out similar calibration checks to see whether the model systematically
+overpredicts or underpredicts claims for certain groups of policyholders.
+
+\textbf{Future research.} A more flexible GLM, with a spline term for BonusMalus, an interaction with
+driver age, and a term for very short coverage periods, could show how much of the gap to gradient
+boosting a GLM can close. As the test set has already been used, we would only use grouped
+cross-validation to compare the two models. Therefore, these results would be exploratory.
+
+Further work could be carried out to recalibrate boosting models within risk bands~\cite{denuit}.
+Expected costs could be investigated using the claim severity data in freMTPL2sev~\cite{cas}.
+More specific geographic information or data from different years or insurers would allow us
+to investigate how generalizable the conclusions are. If data on protected characteristics
+were available, discrimination-aware pricing could be investigated~\cite{lindholm}.
+
+\Needspace{16\baselineskip}
+\section{Conclusions}
+\label{sec:conclusions}
+
+Gradient boosting was most successful at predicting claim frequency. The difference between
+the models was clear (gradient boosting had 2.2\% lower test deviance than the GLM), and the
+random forest model was also outperformed by gradient boosting. However, the difference was
+small (0.4\%). BonusMalus and driver age were the most informative characteristics. Region was
+useful in reducing calibration errors in different regions. Using the 2012 regional statistics instead of Region did not clearly improve predictions. SMOTENC was not helpful in our experiment. All models
+should be checked by risk band and region. The results show predictive relationships and do
+not establish causality.
+
+\clearpage
+\begin{thebibliography}{99}\footnotesize\setlength{\itemsep}{0pt}
+\bibitem{henckaerts} R.~Henckaerts, M.-P.~C\^ot\'e, K.~Antonio, and R.~Verbelen. Boosting insights in insurance tariff
+plans with tree-based machine learning methods. \emph{North American Actuarial Journal}, 25(2):255--285, 2021.
+\url{https://doi.org/10.1080/10920277.2020.1745656}.
+\bibitem{nelder} J.~A. Nelder and R.~W.~M. Wedderburn. Generalized linear models. \emph{Journal of the Royal
+Statistical Society, Series A}, 135(3):370--384, 1972.
+\bibitem{breiman} L.~Breiman. Random forests. \emph{Machine Learning}, 45(1):5--32, 2001.
+\bibitem{friedman} J.~H. Friedman. Greedy function approximation: A gradient boosting machine. \emph{The Annals of
+Statistics}, 29(5):1189--1232, 2001.
+\bibitem{holvoet} F.~Holvoet, K.~Antonio, and R.~Henckaerts. Neural networks for insurance pricing with frequency and
+severity data: A benchmark study from data preprocessing to technical tariff. \emph{North American Actuarial Journal},
+29(3):519--562, 2025. \url{https://doi.org/10.1080/10920277.2025.2451860}.
+\bibitem{noll} A.~Noll, R.~Salzmann, and M.~V. W\"uthrich. Case study: French motor third-party liability claims.
+SSRN working paper 3164764, 2018. \url{https://doi.org/10.2139/ssrn.3164764}.
+\bibitem{alomair} G.~Alomair. Predictive performance of count regression models versus machine learning techniques: A
+comparative analysis using an automobile insurance claims frequency dataset. \emph{PLOS ONE}, 19(12):e0314975, 2024.
+\bibitem{cas} C.~Dutang and A.~Charpentier. \emph{French Motor Third-Party Liability datasets (freMTPL)}. CASdatasets
+documentation. \url{https://dutangc.github.io/CASdatasets/reference/freMTPL.html}. Accessed September 14, 2026.
+\bibitem{denuit} M.~Denuit, A.~Charpentier, and J.~Trufin. Autocalibration and Tweedie-dominance for insurance pricing
+with machine learning. \emph{Insurance: Mathematics and Economics}, 101:485--497, 2021.
+\bibitem{insee} INSEE. \emph{D\'eplacement domicile/travail en 2012}, table NAV2A (RP2012), published June 26, 2015.
+\url{https://www.insee.fr/fr/statistiques/2046666}. Downloaded November 1, 2026.
+\bibitem{eurostat} Eurostat. \emph{Income of households by NUTS 2 region}, dataset nama\_10r\_2hhinc (B6N; EUR\_HAB;
+BAL; 2012). \url{https://doi.org/10.2908/nama_10r_2hhinc}. Downloaded November 1, 2026.
+\bibitem{mildenhall} S.~J. Mildenhall. A systematic relationship between minimum bias and generalized linear models.
+\emph{Proceedings of the Casualty Actuarial Society}, 86:393--487, 1999.
+\bibitem{sklearnpois} scikit-learn developers. \emph{Poisson regression and non-normal loss}. scikit-learn
+documentation. \url{https://scikit-learn.org/stable/auto_examples/linear_model/plot_poisson_regression_non_normal_loss.html}.
+Accessed September 14, 2026.
+\bibitem{boucher} J.-P. Boucher, S.~C\^ot\'e, and M.~Guillen. Exposure as duration and distance in telematics motor
+insurance using generalized additive models. \emph{Risks}, 5(4):54, 2017.
+\bibitem{wm} M.~V. W\"uthrich and M.~Merz. \emph{Statistical Foundations of Actuarial Learning and its Applications}.
+Springer Actuarial. Springer, Cham, 2023. \url{https://doi.org/10.1007/978-3-031-12409-9}.
+\bibitem{meng} S.~Meng, H.~Wang, Y.~Shi, and G.~Gao. Improving automobile insurance claims frequency prediction with
+telematics car driving data. \emph{ASTIN Bulletin}, 52(2):363--391, 2022.
+\bibitem{schelldorfer} J.~Schelldorfer and M.~V. W\"uthrich. Nesting classical actuarial models into neural networks.
+SSRN working paper 3320525, 2019. \url{https://doi.org/10.2139/ssrn.3320525}.
+\bibitem{fahrmeir} L.~Fahrmeir, S.~Lang, and F.~Spies. Generalized geoadditive models for insurance claims data.
+\emph{Bl\"atter der DGVFM}, 26(1):7--23, 2003.
+\bibitem{blier} C.~Blier-Wong, H.~Cossette, L.~Lamontagne, and E.~Marceau. Geographic ratemaking with spatial
+embeddings. \emph{ASTIN Bulletin}, 52(1):1--31, 2022.
+\bibitem{tutorial} D.~Meier and J.~Schelldorfer. \emph{French Motor Third-Party Liability: Generalized Linear Models
+(GLM)}. Actuarial Data Science tutorial notebook. \url{https://github.com/actuarial-data-science/Tutorials}. Accessed
+September 14, 2026.
+\bibitem{geojson} G.~David and contributors. \emph{france-geojson}: regions-avant-redecoupage-2015.geojson.
+\url{https://github.com/gregoiredavid/france-geojson}. Accessed October 5, 2026.
+\bibitem{gss} scikit-learn developers. \emph{GroupShuffleSplit}.
+\url{https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.GroupShuffleSplit.html}. Accessed September 28,
+2026.
+\bibitem{statsmodels} S.~Seabold and J.~Perktold. Statsmodels: Econometric and statistical modeling with Python. In
+\emph{Proceedings of the 9th Python in Science Conference}, 2010.
+\bibitem{rf} scikit-learn developers. \emph{RandomForestRegressor}.
+\url{https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.RandomForestRegressor.html}.
+\bibitem{hgb} scikit-learn developers. \emph{HistGradientBoostingRegressor}.
+\url{https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.HistGradientBoostingRegressor.html}.
+\bibitem{sklearn} F.~Pedregosa et al. Scikit-learn: Machine learning in Python. \emph{Journal of Machine Learning
+Research}, 12:2825--2830, 2011.
+\bibitem{mpd} scikit-learn developers. \emph{mean\_poisson\_deviance}.
+\url{https://scikit-learn.org/stable/modules/generated/sklearn.metrics.mean_poisson_deviance.html}.
+\bibitem{strobl} C.~Strobl, A.-L. Boulesteix, T.~Kneib, T.~Augustin, and A.~Zeileis. Conditional variable importance
+for random forests. \emph{BMC Bioinformatics}, 9:307, 2008.
+\bibitem{chawla} N.~V. Chawla, K.~W. Bowyer, L.~O. Hall, and W.~P. Kegelmeyer. SMOTE: Synthetic minority over-sampling
+technique. \emph{Journal of Artificial Intelligence Research}, 16:321--357, 2002.
+\bibitem{imblearn} G.~Lema\^itre, F.~Nogueira, and C.~K. Aridas. Imbalanced-learn: A Python toolbox to tackle the curse
+of imbalanced datasets in machine learning. \emph{Journal of Machine Learning Research}, 18(17):1--5, 2017.
+\bibitem{mccullagh} P.~McCullagh and J.~A. Nelder. \emph{Generalized Linear Models}, 2nd edition. Chapman and Hall,
+London, 1989.
+\bibitem{testachats} Court of Justice of the European Union. Case C-236/09, \emph{Association belge des Consommateurs
+Test-Achats ASBL and Others v Conseil des ministres}, judgment of 1 March 2011, ECLI:EU:C:2011:100.
+\bibitem{lindholm} M.~Lindholm, R.~Richman, A.~Tsanakas, and M.~V. W\"uthrich. Discrimination-free insurance pricing.
+\emph{ASTIN Bulletin}, 52(1):55--89, 2022.
+\end{thebibliography}
+
+\clearpage
+\appendix
+\section{Code}
+\label{app:code}
+
+All code for this project is in the \texttt{code} folder of \texttt{DAT490\_Final\_Report\_Files.zip}, submitted with
+this report. It contains the exploratory analysis (\texttt{eda/eda.py}), the scripts for data preparation, model
+fitting, evaluation and figures (\texttt{scripts/}), the data, the result tables and figures, and a README with the
+run order. The \texttt{overleaf} folder has the \LaTeX{} source and figures of this report.
+The final test evaluation script refuses to run again unless it is called with \texttt{-{}-rerun}, so the held-out
+results cannot be overwritten by accident.
+
+\section{All grouped-bootstrap comparisons}
+\label{app:boot}
+
+\begin{table}[H]
+\centering\small
+\caption{All differences in test deviance (negative: the first model is better), with 95\% intervals from 2,000
+grouped-bootstrap resamples of the 105,749 test risk profiles. ``Measures'': the Commuting + income feature set. The
+tree-versus-GLM comparisons without Region and with the measures, and all ``measures $-$ Region'' comparisons, were added
+after the test results had been seen.}
+\label{tab:bootfull}
+\begin{tabular}{lccc}
+\toprule
+Comparison & Difference & 95\% interval & Share $<0$ \\
+\midrule
+Boosting $-$ forest (No Region) & $-0.00137$ & $-0.00202$ to $-0.00070$ & 100.0\% \\
+Boosting $-$ forest (Region) & $-0.00167$ & $-0.00254$ to $-0.00083$ & 100.0\% \\
+Boosting $-$ forest (Commuting + income) & $-0.00214$ & $-0.00316$ to $-0.00127$ & 100.0\% \\
+Forest $-$ GLM (No Region) & $-0.00838$ & $-0.01052$ to $-0.00658$ & 100.0\% \\
+Forest $-$ GLM (Region) & $-0.00865$ & $-0.01139$ to $-0.00653$ & 100.0\% \\
+Forest $-$ GLM (Commuting + income) & $-0.00880$ & $-0.01100$ to $-0.00686$ & 100.0\% \\
+Boosting $-$ GLM (No Region) & $-0.00976$ & $-0.01163$ to $-0.00807$ & 100.0\% \\
+Boosting $-$ GLM (Region) & $-0.01032$ & $-0.01341$ to $-0.00798$ & 100.0\% \\
+Boosting $-$ GLM (Commuting + income) & $-0.01094$ & $-0.01394$ to $-0.00868$ & 100.0\% \\
+\addlinespace
+GLM: Region $-$ No Region & $-0.00049$ & $-0.00084$ to $-0.00012$ & 99.7\% \\
+Forest: Region $-$ No Region & $-0.00076$ & $-0.00156$ to $-0.00011$ & 98.8\% \\
+Boosting: Region $-$ No Region & $-0.00105$ & $-0.00264$ to $+0.00005$ & 96.6\% \\
+GLM: measures $-$ No Region & $-0.00004$ & $-0.00016$ to $+0.00009$ & 71.4\% \\
+Forest: measures $-$ No Region & $-0.00046$ & $-0.00099$ to $+0.00009$ & 95.0\% \\
+Boosting: measures $-$ No Region & $-0.00122$ & $-0.00255$ to $-0.00035$ & 100.0\% \\
+GLM: measures $-$ Region & $+0.00045$ & $+0.00010$ to $+0.00079$ & 0.4\% \\
+Forest: measures $-$ Region & $+0.00030$ & $-0.00024$ to $+0.00094$ & 15.2\% \\
+Boosting: measures $-$ Region & $-0.00017$ & $-0.00067$ to $+0.00034$ & 75.6\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}

@@ -1,0 +1,9 @@
+{
+  "source": "https://github.com/gregoiredavid/france-geojson",
+  "file": "regions-avant-redecoupage-2015.geojson",
+  "accessed": "2026-10-05",
+  "sha256": "e1832c7f2f1ad1db79e4eda123fa1f98710d0d046a9e81b3c9bea57d8ab3a2c8",
+  "matched_regions": 22,
+  "unmatched_regions": 0,
+  "projection": "Equirectangular, standard parallel 46.5 N"
+}

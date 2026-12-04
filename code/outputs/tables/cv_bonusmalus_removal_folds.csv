@@ -1,0 +1,19 @@
+model,fold,deviance_no_bonusmalus
+Poisson GLM,0,0.46089182726164435
+Poisson GLM,1,0.4832658263930031
+Poisson GLM,2,0.46339685090614235
+Poisson GLM,3,0.4733016191931033
+Poisson GLM,4,0.4666229038335671
+Poisson GLM,pooled,0.4695018063974211
+Random forest,0,0.4611988916060757
+Random forest,1,0.48296432071619844
+Random forest,2,0.4635485054664549
+Random forest,3,0.4738847856149491
+Random forest,4,0.46670551293130186
+Random forest,pooled,0.46966629190359765
+Poisson gradient boosting,0,0.46029993321108537
+Poisson gradient boosting,1,0.48285726822664915
+Poisson gradient boosting,2,0.46318046859060746
+Poisson gradient boosting,3,0.47320167304756316
+Poisson gradient boosting,4,0.46609344813600834
+Poisson gradient boosting,pooled,0.46913272404752066

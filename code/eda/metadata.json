@@ -1,0 +1,51 @@
+{
+  "input_name": "freMTPL2freq.csv",
+  "sha256": "cc0d57b04d856a5ebcb074e6cf452c0913a74ca97e38518453e19975b7a1e904",
+  "audit": {
+    "rows": 677991,
+    "columns": 12,
+    "missing_cells": 0,
+    "blank_cells": 0,
+    "exact_duplicate_rows": 0,
+    "duplicate_IDpol": 0,
+    "invalid_exposure": 0,
+    "invalid_claim_count": 0,
+    "exposure_over_one": 1224,
+    "exposure_below_month": 114792,
+    "vehicle_age_over_50": 97,
+    "vehicle_age_100": 25,
+    "driver_age_100": 3,
+    "claims_over_five": 6,
+    "regions": 22
+  },
+  "split": {
+    "seed": 490,
+    "train_rows": 542147,
+    "test_rows": 135844,
+    "risk_groups": 528745,
+    "train_groups": 422996,
+    "test_groups": 105749,
+    "rows_in_repeated_profiles": 257908,
+    "largest_profile_group": 22,
+    "overlapping_groups": 0
+  },
+  "training": {
+    "train_claims": 21107,
+    "train_policy_years": 286698.60877910024,
+    "claims_per_100_py": 7.3620866490715455,
+    "zero_claim_pct": 96.32940881347679,
+    "mean_exposure": 0.5288207972728803,
+    "median_exposure": 0.49,
+    "median_density": 392.0,
+    "unweighted_mean_rate_per_100": 11.821179166294328
+  },
+  "versions": {
+    "python": "3.12.14",
+    "pandas": "2.2.3",
+    "numpy": "2.3.5",
+    "matplotlib": "3.10.8",
+    "scikit_learn": "1.8.0"
+  },
+  "casdatasets_package_version": "unknown",
+  "processing": "all rows kept, IDpol as integer, no caps or imputation"
+}

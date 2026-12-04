@@ -1,0 +1,8 @@
+{
+  "scored_at": "2026-11-07T17:25:03",
+  "frozen_at": "2026-11-07T17:09:12",
+  "test_records": 135844,
+  "test_claims": 5337,
+  "test_policy_years": 71784.22668388352,
+  "constant_rate": 0.07362086649071545
+}

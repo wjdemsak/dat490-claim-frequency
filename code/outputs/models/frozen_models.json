@@ -1,0 +1,67 @@
+{
+  "frozen_at": "2026-11-07T17:09:12",
+  "rule": "lowest pooled out-of-fold deviance on the five saved grouped training folds; no test data used",
+  "models": {
+    "glm_FS1": {
+      "drivage_knots": 7
+    },
+    "rf_FS1": {
+      "max_depth": 12,
+      "min_samples_leaf": 100,
+      "n_estimators": 100,
+      "max_features": 0.5
+    },
+    "hgb_FS1": {
+      "learning_rate": 0.025,
+      "max_leaf_nodes": 31,
+      "min_samples_leaf": 500,
+      "max_iter": 200
+    },
+    "glm_FS2": {
+      "drivage_knots": 7
+    },
+    "rf_FS2": {
+      "max_depth": 12,
+      "min_samples_leaf": 100,
+      "n_estimators": 100,
+      "max_features": 0.5
+    },
+    "hgb_FS2": {
+      "learning_rate": 0.025,
+      "max_leaf_nodes": 31,
+      "min_samples_leaf": 100,
+      "max_iter": 200
+    },
+    "glm_FS3": {
+      "drivage_knots": 7
+    },
+    "rf_FS3": {
+      "max_depth": 12,
+      "min_samples_leaf": 100,
+      "n_estimators": 100,
+      "max_features": 0.5
+    },
+    "hgb_FS3": {
+      "learning_rate": 0.025,
+      "max_leaf_nodes": 31,
+      "min_samples_leaf": 500,
+      "max_iter": 300
+    }
+  },
+  "cv_deviance": {
+    "glm_FS1": 0.4574211228021368,
+    "glm_FS2": 0.45706394271334255,
+    "glm_FS3": 0.4573926275801557,
+    "rf_FS1": 0.45097681420508795,
+    "rf_FS2": 0.45019819582199655,
+    "rf_FS3": 0.45044351634080243,
+    "hgb_FS1": 0.44926786935364543,
+    "hgb_FS2": 0.44873291549313876,
+    "hgb_FS3": 0.4490246003057584
+  },
+  "sources_sha256": {
+    "cv_model_comparison.csv": "8b780b8c5b5a2694c7394d704cae97e2c6c7bcdd3ec39a8662db97d4a1f7ca41",
+    "tree_selected_hyperparameters.json": "9ee7cf7da4be345e5e2ccc29ea738aa702a7935b83452a624398a62d03aba4a9",
+    "glm_summary.json": "1752b5b1c5c0c8f6b791b8a8c8345409d1a2b4ff19b999eb66410202e9d6ead4"
+  }
+}

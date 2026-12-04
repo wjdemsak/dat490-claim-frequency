@@ -1,0 +1,13 @@
+,dtype_raw,dtype_prepared,missing,blank,unique
+IDpol,float64,int64,0,0,677991
+ClaimNb,int64,int64,0,0,11
+Exposure,float64,float64,0,0,181
+VehPower,int64,int64,0,0,12
+VehAge,int64,int64,0,0,78
+DrivAge,int64,int64,0,0,83
+BonusMalus,int64,int64,0,0,115
+VehBrand,object,category,0,0,11
+VehGas,object,category,0,0,2
+Area,object,category,0,0,6
+Density,int64,int64,0,0,1607
+Region,object,category,0,0,22

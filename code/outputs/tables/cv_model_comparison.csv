@@ -1,0 +1,10 @@
+model,feature_set,feature_set_label,cv_deviance,settings,benchmark_deviance,reduction_pct,rank
+Poisson GLM,FS1,No Region,0.4574211228021368,"driver-age spline, 7 knots",0.4784499183714599,4.395192633933465,9
+Poisson GLM,FS2,Region,0.45706394271334255,"driver-age spline, 7 knots",0.4784499183714599,4.46984623404485,7
+Poisson GLM,FS3,Commuting + income,0.4573926275801557,"driver-age spline, 7 knots",0.4784499183714599,4.401148371595232,8
+Random forest,FS1,No Region,0.45097681420508795,"max_depth=12, min_samples_leaf=100, n_estimators=100, max_features=0.5",0.4784499183714599,5.742106563605331,6
+Random forest,FS2,Region,0.45019819582199655,"max_depth=12, min_samples_leaf=100, n_estimators=100, max_features=0.5",0.4784499183714599,5.90484426157415,4
+Random forest,FS3,Commuting + income,0.45044351634080243,"max_depth=12, min_samples_leaf=100, n_estimators=100, max_features=0.5",0.4784499183714599,5.853570239072292,5
+Poisson gradient boosting,FS1,No Region,0.44926786935364543,"learning_rate=0.025, max_leaf_nodes=31, min_samples_leaf=500, max_iter=200",0.4784499183714599,6.099290207247576,3
+Poisson gradient boosting,FS2,Region,0.44873291549313876,"learning_rate=0.025, max_leaf_nodes=31, min_samples_leaf=100, max_iter=200",0.4784499183714599,6.211099999655422,1
+Poisson gradient boosting,FS3,Commuting + income,0.4490246003057584,"learning_rate=0.025, max_leaf_nodes=31, min_samples_leaf=500, max_iter=300",0.4784499183714599,6.15013545531764,2

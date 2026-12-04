@@ -1,0 +1,10 @@
+model,feature_set,regions_outside_10pct,regions_ci_excludes_1,mean_abs_dev
+Poisson GLM,FS1,10,5,0.11737836947687202
+Poisson GLM,FS2,10,1,0.09972003112818245
+Poisson GLM,FS3,11,5,0.1165657615821505
+Poisson gradient boosting,FS1,10,4,0.10172713205070737
+Poisson gradient boosting,FS2,9,1,0.08985099766598124
+Poisson gradient boosting,FS3,9,1,0.09157221123646574
+Random forest,FS1,10,5,0.10095710327247857
+Random forest,FS2,9,2,0.09078917036773544
+Random forest,FS3,9,1,0.09414125998207151

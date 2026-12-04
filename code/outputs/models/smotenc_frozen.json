@@ -1,0 +1,84 @@
+{
+  "baseline": {
+    "smotenc_ratio": null,
+    "threshold": 0.07032598225959293
+  },
+  "smotenc": {
+    "smotenc_ratio": 0.1,
+    "threshold": 0.162499786378719
+  },
+  "rf": {
+    "n_estimators": 100,
+    "max_depth": 12,
+    "min_samples_leaf": 100,
+    "max_features": "sqrt"
+  },
+  "selection": "SMOTENC ratio by out-of-fold average precision; threshold maximising out-of-fold F1",
+  "synthetic_checks": {
+    "0.10": [
+      {
+        "fold": 0,
+        "valid_category_codes": true,
+        "share_numeric_inside_fit_range": 1.0,
+        "synthetic_records": 25726
+      },
+      {
+        "fold": 1,
+        "valid_category_codes": true,
+        "share_numeric_inside_fit_range": 1.0,
+        "synthetic_records": 26010
+      },
+      {
+        "fold": 2,
+        "valid_category_codes": true,
+        "share_numeric_inside_fit_range": 1.0,
+        "synthetic_records": 25793
+      },
+      {
+        "fold": 3,
+        "valid_category_codes": true,
+        "share_numeric_inside_fit_range": 1.0,
+        "synthetic_records": 25960
+      },
+      {
+        "fold": 4,
+        "valid_category_codes": true,
+        "share_numeric_inside_fit_range": 1.0,
+        "synthetic_records": 25807
+      }
+    ],
+    "0.25": [
+      {
+        "fold": 0,
+        "valid_category_codes": true,
+        "share_numeric_inside_fit_range": 1.0,
+        "synthetic_records": 88375
+      },
+      {
+        "fold": 1,
+        "valid_category_codes": true,
+        "share_numeric_inside_fit_range": 1.0,
+        "synthetic_records": 88728
+      },
+      {
+        "fold": 2,
+        "valid_category_codes": true,
+        "share_numeric_inside_fit_range": 1.0,
+        "synthetic_records": 88461
+      },
+      {
+        "fold": 3,
+        "valid_category_codes": true,
+        "share_numeric_inside_fit_range": 1.0,
+        "synthetic_records": 88634
+      },
+      {
+        "fold": 4,
+        "valid_category_codes": true,
+        "share_numeric_inside_fit_range": 1.0,
+        "synthetic_records": 88447
+      }
+    ]
+  },
+  "frozen_at": "2026-11-07T17:21:00"
+}

@@ -1,0 +1,16 @@
+,value
+rows,677991
+columns,12
+missing_cells,0
+blank_cells,0
+exact_duplicate_rows,0
+duplicate_IDpol,0
+invalid_exposure,0
+invalid_claim_count,0
+exposure_over_one,1224
+exposure_below_month,114792
+vehicle_age_over_50,97
+vehicle_age_100,25
+driver_age_100,3
+claims_over_five,6
+regions,22

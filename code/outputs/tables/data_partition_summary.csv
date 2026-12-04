@@ -1,0 +1,3 @@
+partition,records,claims,policy_years,claims_per_100_py,zero_claim_pct
+train,542147,21107.0,286698.60877910024,7.3620866490715455,96.32940881347679
+test,135844,,,,

@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.venv/
+data/processed/
+outputs/models/*
+!outputs/models/*.json

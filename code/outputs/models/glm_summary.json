@@ -1,0 +1,100 @@
+{
+  "selected_knots": {
+    "FS1": 7,
+    "FS2": 7,
+    "FS3": 7
+  },
+  "benchmark_deviance": 0.4784499183714599,
+  "train_records": 542147,
+  "train_claims": 21107,
+  "train_policy_years": 286698.60877910024,
+  "FS1": {
+    "knots": 7,
+    "n_params": 42,
+    "pearson_dispersion": 1.7468746089127833,
+    "deviance": 131014.6749171492,
+    "null_deviance": 137164.10841335793,
+    "aic": 171610.28398498564,
+    "converged": true,
+    "reference_levels": {
+      "VehPower": "6",
+      "VehBrand": "B1",
+      "VehGas": "Regular",
+      "Area": "C"
+    },
+    "drivage_knot_values": [
+      18.0,
+      31.0,
+      38.0,
+      44.0,
+      51.0,
+      59.0,
+      100.0
+    ],
+    "vehage_knot_values": [
+      0.0,
+      6.0,
+      100.0
+    ]
+  },
+  "FS2": {
+    "knots": 7,
+    "n_params": 63,
+    "pearson_dispersion": 1.750102020514604,
+    "deviance": 130863.56966362684,
+    "null_deviance": 137164.10841335793,
+    "aic": 171501.17873146327,
+    "converged": true,
+    "reference_levels": {
+      "VehPower": "6",
+      "VehBrand": "B1",
+      "VehGas": "Regular",
+      "Area": "C",
+      "Region": "Centre"
+    },
+    "drivage_knot_values": [
+      18.0,
+      31.0,
+      38.0,
+      44.0,
+      51.0,
+      59.0,
+      100.0
+    ],
+    "vehage_knot_values": [
+      0.0,
+      6.0,
+      100.0
+    ]
+  },
+  "FS3": {
+    "knots": 7,
+    "n_params": 44,
+    "pearson_dispersion": 1.7533502577339783,
+    "deviance": 130997.74494395942,
+    "null_deviance": 137164.10841335793,
+    "aic": 171597.35401179586,
+    "converged": true,
+    "reference_levels": {
+      "VehPower": "6",
+      "VehBrand": "B1",
+      "VehGas": "Regular",
+      "Area": "C"
+    },
+    "drivage_knot_values": [
+      18.0,
+      31.0,
+      38.0,
+      44.0,
+      51.0,
+      59.0,
+      100.0
+    ],
+    "vehage_knot_values": [
+      0.0,
+      6.0,
+      100.0
+    ]
+  },
+  "runtime_sec": 129.8
+}

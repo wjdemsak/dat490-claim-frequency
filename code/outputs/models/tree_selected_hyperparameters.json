@@ -1,0 +1,91 @@
+{
+  "random_forest_fixed": {
+    "n_estimators": 100,
+    "max_features": 0.5,
+    "criterion": "poisson",
+    "bootstrap": true
+  },
+  "random_forest_grid": {
+    "max_depth": [
+      10,
+      12,
+      20
+    ],
+    "min_samples_leaf": [
+      50,
+      100,
+      500
+    ]
+  },
+  "hgb_grid": {
+    "learning_rate": [
+      0.025,
+      0.05,
+      0.1
+    ],
+    "max_leaf_nodes": [
+      15,
+      31,
+      63
+    ],
+    "min_samples_leaf": [
+      100,
+      500
+    ]
+  },
+  "hgb_iterations_checked": [
+    25,
+    50,
+    75,
+    100,
+    150,
+    200,
+    300,
+    400,
+    600,
+    800,
+    1000
+  ],
+  "hgb_early_stopping": false,
+  "prediction_floor": 1e-06,
+  "selected": {
+    "rf_FS1": {
+      "max_depth": 12,
+      "min_samples_leaf": 100,
+      "n_estimators": 100,
+      "max_features": 0.5
+    },
+    "rf_FS2": {
+      "max_depth": 12,
+      "min_samples_leaf": 100,
+      "n_estimators": 100,
+      "max_features": 0.5
+    },
+    "rf_FS3": {
+      "max_depth": 12,
+      "min_samples_leaf": 100,
+      "n_estimators": 100,
+      "max_features": 0.5
+    },
+    "hgb_FS1": {
+      "learning_rate": 0.025,
+      "max_leaf_nodes": 31,
+      "min_samples_leaf": 500,
+      "max_iter": 200
+    },
+    "hgb_FS2": {
+      "learning_rate": 0.025,
+      "max_leaf_nodes": 31,
+      "min_samples_leaf": 100,
+      "max_iter": 200
+    },
+    "hgb_FS3": {
+      "learning_rate": 0.025,
+      "max_leaf_nodes": 31,
+      "min_samples_leaf": 500,
+      "max_iter": 300
+    }
+  },
+  "selection": "lowest pooled out-of-fold deviance on the five saved grouped folds",
+  "test_set_used": false
+}

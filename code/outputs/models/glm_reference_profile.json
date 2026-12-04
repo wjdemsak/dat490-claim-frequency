@@ -1,0 +1,15 @@
+{
+  "DrivAge": 45,
+  "VehAge": 5,
+  "BonusMalus": 50,
+  "Density": 392.0,
+  "VehPower": 6,
+  "VehBrand": "B1",
+  "VehGas": "Regular",
+  "Area": "C",
+  "Region": "Centre",
+  "Exposure": 1.0,
+  "ClaimNb": 0,
+  "car_commute_share_2012": 0.0,
+  "income_2012_eur_per_inh": 0.0
+}
